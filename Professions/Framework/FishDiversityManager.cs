@@ -18,6 +18,11 @@ internal static class FishDiversityManager
 
     private static readonly Dictionary<(string Location, string? FishAreaId), Dictionary<string, double>> _magicCache = [];
 
+    // Guard against recursion in evaluation for example: item queries calling back into the CheckGenericFishRequirements.]
+    // This lead in some cases to a stack overflow.
+    [ThreadStatic]
+    private static bool _isEvaluating;
+
     internal static double GetOrEvaluate(Item fish, Farmer player)
     {
         if (!player.IsLocalPlayer || player.CurrentTool is not FishingRod rod)
@@ -42,19 +47,25 @@ internal static class FishDiversityManager
             fishAreaId = null;
         }
 
-        if (_cache.TryGetValue((locationName, fishAreaId), out var cachedValues))
+        if (locationCache.TryGetValue((locationName, fishAreaId), out var cachedValues))
         {
-            if (cachedValues.TryGetValue(fishId, out var chance))
-            {
-                return chance;
-            }
-            else if (cachedValues.Count > 0)
-            {
-                return 1d;
-            }
+            return cachedValues.TryGetValue(fishId, out var chance) ? chance : 1d;
         }
 
-        return Evaluate(player, location, bobberTile, fishAreaId, usingMagicBait, fishId);
+        if (_isEvaluating)
+        {
+            return 1d;
+        }
+
+        _isEvaluating = true;
+        try
+        {
+            return Evaluate(player, location, bobberTile, fishAreaId, usingMagicBait, fishId);
+        }
+        finally
+        {
+            _isEvaluating = false;
+        }
     }
 
     internal static void ClearCache()
@@ -161,7 +172,7 @@ internal static class FishDiversityManager
                 continue;
             }
 
-            var adjustedChance = (entry.Value * alpha) + (biodiversityFactor * ((double)total / count));
+            var adjustedChance = (entry.Value * alpha) + (biodiversityFactor * (count > 0 ? (double)total / count : 0d));
             cache[item.ItemId] = entry.Value > 0f ? adjustedChance / entry.Value : 1f;
             if (entry.Value <= 0f)
             {
