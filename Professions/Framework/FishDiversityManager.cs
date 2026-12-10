@@ -172,7 +172,7 @@ internal static class FishDiversityManager
                 continue;
             }
 
-            var adjustedChance = (entry.Value * alpha) + (biodiversityFactor * ((double)total / count));
+            var adjustedChance = (entry.Value * alpha) + (biodiversityFactor * (count > 0 ? (double)total / count : 0d));
             cache[item.ItemId] = entry.Value > 0f ? adjustedChance / entry.Value : 1f;
             if (entry.Value <= 0f)
             {
