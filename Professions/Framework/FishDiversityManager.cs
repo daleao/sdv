@@ -47,16 +47,9 @@ internal static class FishDiversityManager
             fishAreaId = null;
         }
 
-        if (_cache.TryGetValue((locationName, fishAreaId), out var cachedValues))
+        if (locationCache.TryGetValue((locationName, fishAreaId), out var cachedValues))
         {
-            if (cachedValues.TryGetValue(fishId, out var chance))
-            {
-                return chance;
-            }
-            else if (cachedValues.Count > 0)
-            {
-                return 1d;
-            }
+            return cachedValues.TryGetValue(fishId, out var chance) ? chance : 1d;
         }
 
         if (_isEvaluating)
