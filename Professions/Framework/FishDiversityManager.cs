@@ -18,6 +18,11 @@ internal static class FishDiversityManager
 
     private static readonly Dictionary<(string Location, string? FishAreaId), Dictionary<string, double>> _magicCache = [];
 
+    // Guard against recursion in evaluation for example: item queries calling back into the CheckGenericFishRequirements.]
+    // This lead in some cases to a stack overflow.
+    [ThreadStatic]
+    private static bool _isEvaluating;
+
     internal static double GetOrEvaluate(Item fish, Farmer player)
     {
         if (!player.IsLocalPlayer || player.CurrentTool is not FishingRod rod)
@@ -54,7 +59,20 @@ internal static class FishDiversityManager
             }
         }
 
-        return Evaluate(player, location, bobberTile, fishAreaId, usingMagicBait, fishId);
+        if (_isEvaluating)
+        {
+            return 1d;
+        }
+
+        _isEvaluating = true;
+        try
+        {
+            return Evaluate(player, location, bobberTile, fishAreaId, usingMagicBait, fishId);
+        }
+        finally
+        {
+            _isEvaluating = false;
+        }
     }
 
     internal static void ClearCache()
